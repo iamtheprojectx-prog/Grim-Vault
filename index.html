@@ -142,6 +142,7 @@ summary{font-weight:700;cursor:pointer;padding-block:4px}details[open]>summary{m
     <details class="card" id="d-backup"><summary>Backup</summary>
     <p class="mut">Copy a backup and keep it in Notes. To restore or move your data, paste it here.</p>
     <button type="button" id="bk-copy">Copy backup</button>
+    <label class="mut">Or load a backup file<input id="bk-file" type="file" accept=".json,.txt,application/json,text/plain"></label>
     <textarea id="bk-text" rows="3" aria-label="Backup text" placeholder="Paste a backup here" style="width:100%;font:inherit;margin-block:8px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px"></textarea>
     <button type="button" id="bk-load">Restore backup</button>
     <p class="mut" id="bk-msg" role="status"></p>
@@ -753,6 +754,10 @@ $("bk-load").onclick = () => {
     save(id);
   }
   postDue(); $("bk-text").value = ""; $("bk-msg").textContent = "Backup restored.";
+};
+$("bk-file").onchange = async () => {
+  const f = $("bk-file").files[0]; if (!f) return;
+  $("bk-text").value = await f.text(); $("bk-file").value = ""; $("bk-load").click();
 };
 $("r-span").onchange = () => { offset = 0; render(); };
 $("r-prev").onclick = () => { offset--; render(); };
