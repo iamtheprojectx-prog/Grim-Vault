@@ -1,0 +1,480 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grim Vault">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a0808">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>html{background:#0a0808}body{margin:0;padding-top:env(safe-area-inset-top,0px)}[hidden]{display:none!important}</style>
+<title>Grim Vault</title>
+<meta name="claude:search" content="A personal finance tracker for logging income and expenses, setting monthly budgets by category, and following savings goals in rupees. Has a monthly summary and simple bar charts.">
+<style>
+/* Layout: single phone column, month summary first, bottom tabs */
+:root{--bg:#0a0808;--card:#161111;--fg:#f3eceb;--mut:#ab9b9b;--line:#362728;--acc:#d9392f;--on:#fff;--bad:#ffb020;--in:#4cc3a3;--out:#e7ab55;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:520px;margin:0 auto;padding-block:16px 100px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:1.4rem;margin:0}h2{font-size:1rem;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.big{font-size:2.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:.85rem}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}.row>div{min-width:0;overflow-wrap:anywhere}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;width:100%}
+button{background:var(--acc);color:var(--on);border:0;font-weight:600;cursor:pointer}
+button.ghost{background:none;color:var(--mut);width:auto;padding:4px 8px;border:1px solid var(--line);font-weight:400;font-size:.85rem}
+button:disabled{opacity:.5}
+form{display:grid;gap:8px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--acc)}.bar i.over{background:var(--bad)}
+.chart{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;text-align:center}
+.pair{height:110px;display:flex;gap:3px;align-items:flex-end;justify-content:center}.pair i{width:12px;background:var(--in);border-radius:3px 3px 0 0}.pair i+i{background:var(--out)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;color:var(--mut)}nav button[aria-current="page"]{color:var(--acc)}
+h1{display:flex;gap:10px;align-items:center}.logo{width:56px;height:56px;border-radius:10px}
+.ic{display:inline-block;width:1.5em;text-align:center;margin-right:6px}img.ic{height:1.5em;object-fit:cover;border-radius:5px;vertical-align:middle}
+nav button{font-size:.8rem;padding:10px 2px}
+#v-home{display:none}.tools{display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px}.tools button.ghost{min-width:44px;min-height:36px}.off{opacity:.45;border-style:dashed}
+</style>
+</head><body>
+<main>
+  <h1><img class="logo" alt="" src="data:image/jpeg;base64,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">Grim Vault</h1>
+  <p class="mut" id="status" role="status">Loading your data…</p>
+
+  <p id="note" class="card" role="status" hidden></p>
+
+  <section id="v-home">
+    <div class="card"><div class="mut">Left this month</div><div class="big" id="left">₹0</div><div class="mut" id="io"></div></div>
+  </section>
+
+  <section id="v-add" class="card" hidden>
+    <h2>Add money in, out or to savings</h2>
+    <form id="f-entry">
+      <select id="e-type" aria-label="Type"><option value="out">Expense</option><option value="in">Income</option><option value="dep">Deposit to a savings goal</option></select>
+      <input id="e-amt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Amount (₹)" aria-label="Amount" required>
+      <select id="e-cat" aria-label="Category or goal" required></select>
+      <label class="mut">Repeat<select id="e-rep"><option value="">Does not repeat</option><option value="w">Every week</option><option value="m">Every month</option><option value="y">Every year</option></select></label>
+      <label class="mut">Date, or first date if it repeats<input id="e-date" type="date" required></label>
+      <input id="e-note" placeholder="Name or note (optional)" aria-label="Name or note" maxlength="80">
+      <button>Save</button>
+    </form>
+  </section>
+
+  <section id="v-cats" class="card" hidden>
+    <h2>Your categories</h2>
+    <form id="f-cat">
+      <select id="c-kind" aria-label="Used for"><option value="out">Expense</option><option value="save">Savings</option><option value="in">Income</option></select>
+      <input id="c-name" placeholder="Category name" aria-label="Category name" maxlength="30" required>
+      <input id="c-emoji" placeholder="Emoji logo, e.g. 🐶" aria-label="Emoji logo" maxlength="8">
+      <label class="mut">Or use your own picture as the logo<input id="c-file" type="file" accept="image/*"></label>
+      <button>Save category</button>
+      <p class="mut">To change a logo, save the same name again with the new one.</p>
+    </form>
+    <div id="cats"></div>
+    <h2>Backup</h2>
+    <p class="mut">Copy a backup and keep it in Notes. To restore or move your data, paste it here.</p>
+    <button type="button" id="bk-copy">Copy backup</button>
+    <textarea id="bk-text" rows="3" aria-label="Backup text" placeholder="Paste a backup here" style="width:100%;font:inherit;margin-block:8px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px"></textarea>
+    <button type="button" id="bk-load">Restore backup</button>
+    <p class="mut" id="bk-msg" role="status"></p>
+  </section>
+
+  <section id="v-budget" class="card" hidden>
+    <h2>Monthly budgets</h2>
+    <form id="f-budget">
+      <select id="b-cat" aria-label="Category"></select>
+      <input id="b-amt" type="number" inputmode="decimal" min="1" step="0.01" placeholder="Monthly limit (₹)" aria-label="Monthly limit" required>
+      <button>Save budget</button>
+    </form>
+    <div id="budgets"></div>
+  </section>
+
+  <section id="v-goal" class="card" hidden>
+    <h2>Savings goals</h2>
+    <form id="f-goal">
+      <select id="g-cat" aria-label="Savings category"></select>
+      <input id="g-name" placeholder="Goal name" aria-label="Goal name" maxlength="60" required>
+      <input id="g-target" type="number" inputmode="decimal" min="1" step="0.01" placeholder="Target (₹)" aria-label="Target" required>
+      <label class="mut">Reach it by<input id="g-date" type="date" required></label>
+      <button>Add goal</button>
+    </form>
+    <div id="goals"></div>
+  </section>
+
+  <div id="extra" style="display:flex;flex-direction:column;gap:12px"></div>
+</main>
+<nav>
+  <button data-v="home" aria-current="page">Home</button>
+  <button data-v="add">Add</button>
+  <button data-v="budget">Budgets</button>
+  <button data-v="goal">Goals</button>
+  <button data-v="cats">More</button>
+</nav>
+<script type="module">
+const $ = id => document.getElementById(id);
+const DEFAULTS = {
+  out:{Food:"🍛",Rent:"🏠",Transport:"🛺",Bills:"🧾",Shopping:"🛍️",Health:"💊",Fun:"🎬",Other:"📦"},
+  in:{Salary:"💼",Freelance:"💻",Gift:"🎁",Other:"💰"},
+  save:{Emergency:"🛟",Travel:"✈️",Gadget:"📱",Home:"🏡",Other:"🎯"}
+};
+const EVERY = {w:"Weekly",m:"Monthly",y:"Yearly"};
+const rs = n => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2,minimumFractionDigits:0}).format(n);
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+let docs = {}, ready = false, col = null, arranging = false;
+const queue = {};
+
+function cats(kind){
+  const map = new Map(Object.entries(DEFAULTS[kind]).map(([n,icon]) => [n,{name:n,icon,id:`cat-d-${kind}-${n}`,std:true}]));
+  for (const [id,c] of ofType("cat")) if (c.kind === kind) {
+    if (c.hidden) map.delete(c.name); else map.set(c.name,{name:c.name,icon:c.icon,id,std:id.startsWith("cat-d-")});
+  }
+  return [...map.values()];
+}
+function icon(kind, name){
+  const v = cats(kind).find(c => c.name === name)?.icon || "🏷️";
+  if (!v.startsWith("data:image/")) return el("span","ic",v);
+  const i = el("img","ic"); i.src = v; i.alt = ""; return i;
+}
+function options(sel, list){
+  const old = sel.value;
+  sel.replaceChildren(...list.map(([v,t]) => { const o = el("option",null,t); o.value = v; return o; }));
+  if (list.some(([v]) => v === old)) sel.value = old;
+}
+const catOptions = kind => cats(kind).map(c => [c.name, (c.icon.startsWith("data:") ? "" : c.icon+" ") + c.name]);
+function refreshSelects(){
+  const t = $("e-type").value;
+  options($("e-cat"), t === "dep" ? ofType("goal").map(([id,g]) => [id,g.name]) : catOptions(t));
+  if (t === "dep" && !$("e-cat").options.length) { options($("e-cat"), [["","Add a goal first (Goals tab)"]]); }
+  options($("b-cat"), catOptions("out"));
+  options($("g-cat"), catOptions("save"));
+}
+
+const saved = (id,g) => Math.round((g.saved + entries().filter(e => e.kind === "dep" && e.goal === id).reduce((s,e) => s + e.amt, 0)) * 100) / 100;
+function addEntry(e){
+  const id = "m-"+e.date.slice(0,7);
+  docs[id] ??= {type:"month", items:{}};
+  docs[id].items[e.id] = e;
+  save(id);
+}
+function occurrence(r, k){
+  const [y,m,d] = r.start.split("-").map(Number);
+  if (r.every === "w") return ymd(new Date(y, m-1, d + 7*k));
+  const month = m - 1 + (r.every === "y" ? 12*k : k);
+  return ymd(new Date(y, month, Math.min(d, new Date(y, month+1, 0).getDate())));
+}
+// Records repeating items that have fallen due. Fixed ids mean running twice can't duplicate them.
+function postDue(){
+  const today = ymd(new Date());
+  for (const [rid,r] of ofType("rec")) {
+    const before = r.done;
+    for (let n = 0; n < 520 && occurrence(r, r.done) <= today; n++, r.done++) {
+      const e = {...r.entry, id:`${rid}-${r.done}`, date:occurrence(r, r.done)};
+      addEntry(e);
+    }
+    if (r.done !== before) save(rid);
+  }
+}
+
+function lock(on){ document.querySelectorAll("form button,#budgets button,#goals button,#cats button,#extra button").forEach(b => b.disabled = on); }
+
+// Each document is written one at a time, always with its latest value.
+function save(id){
+  render();
+  if (!col) { try { localStorage.setItem("gullak", JSON.stringify(docs)); } catch { $("status").textContent = "This browser can't save data."; $("status").hidden = false; } return; }
+  queue[id] = (queue[id] || Promise.resolve()).then(() => docs[id] ? col.doc(id).set(docs[id]) : col.doc(id).delete())
+    .catch(() => { $("status").textContent = "Couldn't save your last change. Check your connection and reload."; $("status").hidden = false; });
+}
+
+const entries = () => Object.values(docs).filter(d => d.type === "month").flatMap(d => Object.values(d.items));
+const ofType = t => Object.entries(docs).filter(([,d]) => d.type === t);
+
+function delButton(label, action){
+  const b = el("button","ghost",label);
+  let armed = false;
+  b.type = "button";
+  b.onclick = () => { if (!armed) { armed = true; b.textContent = "Tap to confirm"; return; } action(); };
+  return b;
+}
+function bar(value, max, over){
+  const wrap = el("div","bar"), i = el("i", over ? "over" : "");
+  i.style.width = Math.min(100, max ? value / max * 100 : 0) + "%";
+  wrap.append(i); return wrap;
+}
+
+// Puts the home cards in the saved order, with move and hide controls while arranging.
+function arrange(extra){
+  const top = $("v-home").firstElementChild.cloneNode(true);
+  top.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
+  const cards = new Map([top, ...extra.children].map(c => [c.querySelector("h2")?.textContent || "Left this month", c]));
+  const all = ["Left this month","Savings goals","Where it went","Last 6 months","Recent entries"];
+  const layout = docs.layout || {order:[], hidden:[]};
+  const order = [...layout.order.filter(k => all.includes(k)), ...all.filter(k => !layout.order.includes(k))];
+  const shown = order.filter(k => cards.has(k));
+  const store = (next, hidden) => { docs.layout = {type:"layout", order:next, hidden}; save("layout"); };
+  const btn = (text, label, action) => { const b = el("button","ghost",text); b.type = "button"; b.setAttribute("aria-label",label); b.onclick = action; return b; };
+  extra.replaceChildren();
+  shown.forEach((key, i) => {
+    const card = cards.get(key), off = layout.hidden.includes(key);
+    if (off && !arranging) return;
+    if (arranging) {
+      const move = step => { const next = [...order], a = next.indexOf(key), b = next.indexOf(shown[i+step]); [next[a], next[b]] = [next[b], next[a]]; store(next, layout.hidden); };
+      const up = btn("↑", "Move "+key+" up", () => i > 0 && move(-1));
+      const down = btn("↓", "Move "+key+" down", () => i < shown.length-1 && move(1));
+      const hide = btn(off ? "Show" : "Hide", (off ? "Show " : "Hide ")+key, () => store(order, off ? layout.hidden.filter(k => k !== key) : [...layout.hidden, key]));
+      const tools = el("div","tools"); tools.append(up, down, hide); card.prepend(tools);
+      card.classList.toggle("off", off);
+    }
+    extra.append(card);
+  });
+  const toggle = el("button",null,arranging ? "Done arranging" : "Arrange home screen");
+  toggle.type = "button"; toggle.onclick = () => { arranging = !arranging; render(); scrollTo(0,0); };
+  extra.append(toggle);
+}
+
+function render(){
+  const now = new Date(), month = ymd(now).slice(0,7), all = entries();
+  const sum = (list, type) => Math.round(list.filter(e => e.kind === type).reduce((s,e) => s + e.amt, 0) * 100) / 100;
+  const cur = all.filter(e => e.date.startsWith(month));
+  const inc = sum(cur,"in"), out = sum(cur,"out");
+  const dep = sum(cur,"dep");
+  refreshSelects();
+  $("left").textContent = rs(Math.round((inc - out - dep)*100)/100);
+  $("io").textContent = `Income ${rs(inc)} · Spent ${rs(out)} · Saved ${rs(dep)}`;
+
+  const extra = $("extra"); extra.replaceChildren();
+  const view = document.querySelector('nav [aria-current]').dataset.v;
+  if (view === "home") {
+    const goals = ofType("goal");
+    const gc = el("div","card"); gc.append(el("h2",null,"Savings goals"));
+    if (!goals.length) gc.append(el("p","mut","No goals yet. Add one in the Goals tab."));
+    for (const [id,g] of goals) {
+      const have = saved(id,g), row = el("div","row"), box = el("div"); box.style.flex = "1";
+      const name = el("div"); name.append(icon("save",g.cat || "Other"), g.name);
+      box.append(name, bar(have,g.target), el("div","mut",`${rs(have)} saved of ${rs(g.target)} target · ${have >= g.target ? "reached" : rs(Math.round((g.target-have)*100)/100)+" to go"}`));
+      row.append(box); gc.append(row);
+    }
+    extra.append(gc);
+    const spentBy = [...new Set(cur.filter(e => e.kind === "out").map(e => e.cat))].map(c => [c, sum(cur.filter(e => e.cat === c),"out")]).filter(x => x[1] > 0).sort((a,b) => b[1]-a[1]);
+    if (spentBy.length) {
+      const card = el("div","card"); card.append(el("h2",null,"Where it went"));
+      for (const [c,v] of spentBy) { const r = el("div"); r.append(icon("out",c), el("span",null,c+" · "+rs(v)), bar(v, spentBy[0][1])); card.append(r); }
+      extra.append(card);
+    }
+    const months = [5,4,3,2,1,0].map(i => new Date(now.getFullYear(), now.getMonth()-i, 1));
+    const totals = months.map(d => { const l = all.filter(e => e.date.startsWith(ymd(d).slice(0,7))); return [sum(l,"in"), sum(l,"out")]; });
+    const max = Math.max(1, ...totals.flat());
+    const card = el("div","card"), chart = el("div","chart");
+    card.append(el("h2",null,"Last 6 months"), el("p","mut","Green is income, amber is spending."), chart);
+    months.forEach((d,i) => {
+      const col_ = el("div"), pair = el("div","pair");
+      pair.title = `Income ${rs(totals[i][0])}, spent ${rs(totals[i][1])}`;
+      for (const v of totals[i]) { const b = el("i"); b.style.height = (v/max*100)+"%"; pair.append(b); }
+      col_.append(pair, el("div","mut",d.toLocaleString("en-IN",{month:"short"}))); chart.append(col_);
+    });
+    extra.append(card);
+  }
+  if (view === "home" || view === "add") {
+    const card = el("div","card"); card.append(el("h2",null,"Recent entries"));
+    const recent = [...all].sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, view === "add" ? 50 : 5);
+    if (!recent.length) card.append(el("p","mut","Nothing yet. Tap Add to log your first entry."));
+    for (const e of recent) {
+      const r = el("div","row"), left = el("div"), right = el("div");
+      const goal = e.kind === "dep" ? docs[e.goal] : null;
+      const label = e.kind === "dep" ? (goal?.name || "Deleted goal") : e.cat;
+      const title = el("div"); title.append(icon(e.kind === "dep" ? "save" : e.kind, goal ? goal.cat : e.cat), e.note || label);
+      left.append(title, el("div","mut",(e.kind === "dep" ? "Savings · " : "")+label+" · "+e.date));
+      right.append(el("div","num",(e.kind === "in" || e.amt < 0 ? "+" : "−") + rs(Math.abs(e.amt))));
+      if (view === "add") right.append(delButton("Delete", () => { const id = "m-"+e.date.slice(0,7); delete docs[id].items[e.id]; save(id); }));
+      r.append(left,right); card.append(r);
+    }
+    if (view === "add" && ofType("rec").length) {
+      const reps = el("div","card"); reps.append(el("h2",null,"Repeating"));
+      for (const [rid,r] of ofType("rec")) {
+        const e = r.entry, name = e.note || (e.kind === "dep" ? docs[e.goal]?.name : e.cat);
+        const row = el("div","row"), left = el("div");
+        left.append(el("div",null,`${name} · ${rs(e.amt)}`), el("div","mut",`${EVERY[r.every]} ${e.kind === "dep" ? "deposit" : e.kind === "in" ? "income" : "expense"} · next ${occurrence(r, r.done)}`));
+        row.append(left, delButton("Stop", () => { delete docs[rid]; save(rid); })); reps.append(row);
+      }
+      extra.append(reps);
+    }
+    extra.append(card);
+  }
+
+  if (view === "home") arrange(extra);
+
+  const bs = $("budgets"); bs.replaceChildren();
+  for (const [id,b] of ofType("budget")) {
+    const used = sum(cur.filter(e => e.cat === b.cat),"out"), over = used > b.limit;
+    const r = el("div","row"), left = el("div"); left.style.flex = "1";
+    const name = el("div"); name.append(icon("out",b.cat), b.cat);
+    left.append(name, bar(used,b.limit,over), el("div","mut",`${rs(used)} of ${rs(b.limit)}${over ? " · over budget" : ""}`));
+    r.append(left, delButton("Remove", () => { delete docs[id]; save(id); })); bs.append(r);
+  }
+
+  // Keep goal amounts someone is still typing.
+  const typed = {}; document.querySelectorAll("#goals input").forEach(i => typed[i.id] = i.value);
+  const focused = document.activeElement?.id;
+  const gs = $("goals"); gs.replaceChildren();
+  for (const [id,g] of ofType("goal")) {
+    const [y,m] = g.date.split("-").map(Number);
+    const monthsLeft = Math.max(1, (y - now.getFullYear())*12 + m - 1 - now.getMonth());
+    const have = saved(id,g);
+    const need = Math.max(0, g.target - have);
+    const box = el("div","row"); box.style.display = "block";
+    const head = el("strong"); head.append(icon("save",g.cat || "Other"), g.name);
+    box.append(head, bar(have,g.target),
+      el("div","mut",`${g.cat || "Other"} · ${rs(have)} of ${rs(g.target)} · by ${g.date}`),
+      el("div","mut", need ? `Save about ${rs(Math.ceil(need/monthsLeft))} a month` : "Goal reached"));
+    const form = el("form"), input = el("input");
+    input.id = "amt-"+id; input.type = "number"; input.step = "0.01"; input.inputMode = "decimal";
+    input.placeholder = "Add savings (minus to withdraw)"; input.value = typed[input.id] || "";
+    input.setAttribute("aria-label","Amount for "+g.name);
+    form.append(input, el("button",null,"Update"));
+    form.onsubmit = ev => { ev.preventDefault(); const v = parseFloat(input.value); if (!ready || !v) return; input.value = ""; const amt = Math.max(-have, Math.round(v*100)/100); if (amt) addEntry({id:uid(), kind:"dep", goal:id, amt, date:ymd(new Date()), note:amt < 0 ? "Withdrawal" : ""}); };
+    box.append(form, delButton("Delete goal", () => { for (const [rid,r] of ofType("rec")) if (r.entry.goal === id) { delete docs[rid]; save(rid); } delete docs[id]; save(id); }));
+    gs.append(box);
+  }
+  const cs = $("cats"); cs.replaceChildren();
+  for (const [kind,title] of [["out","Expense"],["save","Savings"],["in","Income"]]) {
+    cs.append(el("h2",null,title));
+    for (const c of cats(kind)) {
+      const r = el("div","row"), left = el("div"); left.append(icon(kind,c.name), c.name);
+      r.append(left, delButton("Remove", () => {
+        if (c.std) docs[c.id] = {type:"cat", kind, name:c.name, hidden:true}; else delete docs[c.id];
+        save(c.id);
+      }));
+      cs.append(r);
+    }
+  }
+  if (focused?.startsWith("amt-")) $(focused)?.focus();
+  lock(!ready);
+}
+
+$("e-type").onchange = refreshSelects;
+$("e-date").value = ymd(new Date());
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.removeAttribute("aria-current"));
+  b.setAttribute("aria-current","page");
+  for (const v of ["home","add","budget","goal","cats"]) $("v-"+v).hidden = v !== b.dataset.v;
+  render(); scrollTo(0,0);
+});
+$("f-entry").onsubmit = ev => {
+  ev.preventDefault(); if (!ready) return;
+  const kind = $("e-type").value, pick = $("e-cat").value, every = $("e-rep").value, date = $("e-date").value;
+  if (!pick) return;
+  const entry = {kind, amt:Math.round(+$("e-amt").value*100)/100, note:$("e-note").value.trim(), ...(kind === "dep" ? {goal:pick} : {cat:pick})};
+  if (every) { const id = "rec-"+uid(); docs[id] = {type:"rec", every, start:date, done:0, entry}; save(id); postDue(); }
+  else addEntry({...entry, id:uid(), date});
+  $("e-amt").value = ""; $("e-note").value = ""; $("e-rep").value = "";
+};
+// Shrinks a chosen picture to a small square so it stays light to store.
+async function shrink(file){
+  const img = await createImageBitmap(file), c = document.createElement("canvas"), side = Math.min(img.width, img.height);
+  c.width = c.height = 72;
+  c.getContext("2d").drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 72, 72);
+  return c.toDataURL("image/png");
+}
+$("f-cat").onsubmit = async ev => {
+  ev.preventDefault(); if (!ready) return;
+  const kind = $("c-kind").value, name = $("c-name").value.trim(), file = $("c-file").files[0];
+  if (!name) return;
+  const old = cats(kind).find(c => c.name.toLowerCase() === name.toLowerCase());
+  let pic = $("c-emoji").value.trim();
+  try { if (file) pic = await shrink(file); } catch { $("status").textContent = "That picture couldn't be read. Try a JPG or PNG."; $("status").hidden = false; return; }
+  const n = old?.name || name;
+  const id = old?.id || (Object.hasOwn(DEFAULTS[kind], n) ? `cat-d-${kind}-${n}` : "cat-"+uid());
+  docs[id] = {type:"cat", kind, name:n, icon:pic || old?.icon || "🏷️"};
+  save(id); ev.target.reset(); $("c-kind").value = kind;
+};
+$("f-budget").onsubmit = ev => {
+  ev.preventDefault(); if (!ready) return;
+  const cat = $("b-cat").value;
+  const key = ofType("budget").find(([,b]) => b.cat === cat)?.[0] || "budget-"+uid();
+  docs[key] = {type:"budget", cat, limit:+$("b-amt").value};
+  save(key); $("b-amt").value = "";
+};
+$("f-goal").onsubmit = ev => {
+  ev.preventDefault(); if (!ready) return;
+  const id = "goal-"+uid();
+  docs[id] = {type:"goal", name:$("g-name").value.trim(), target:+$("g-target").value, saved:0, date:$("g-date").value, cat:$("g-cat").value};
+  save(id); ev.target.reset();
+};
+
+// Links ending in #add-expense or #add-income open straight on the entry form.
+function route(){
+  const type = {"#add-expense":"out","#add-income":"in"}[location.hash];
+  if (!type) return;
+  document.querySelector('nav [data-v=add]').click();
+  $("e-type").value = type; refreshSelects(); $("e-amt").focus();
+}
+addEventListener("hashchange", route);
+// Saves an entry sent by a shortcut: #log-out-250-Food-20261227160900 (the last part is date and time).
+function quick(){
+  if (!location.hash.startsWith("#log-") || !ready) return;
+  const m = location.hash.match(/^#log-(out|in)-(\d{1,9})-([A-Za-z0-9-]+)-(\d{14})$/);
+  const say = text => { $("note").textContent = text; $("note").hidden = false; };
+  if (!m || !+m[2]) return say("That shortcut link couldn't be read, so nothing was saved. Use a whole-rupee amount.");
+  const [, kind, amt, name, stamp] = m;
+  const plain = t => t.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const cat = cats(kind).find(c => plain(c.name) === plain(name))?.name || "Other";
+  const date = `${stamp.slice(0,4)}-${stamp.slice(4,6)}-${stamp.slice(6,8)}`, id = "q-"+stamp;
+  // The id comes from the time stamp, so reloading the same link saves nothing new.
+  if (!docs["m-"+date.slice(0,7)]?.items[id]) addEntry({id, kind, amt:+amt, cat, date, note:""});
+  say(`Saved ${kind === "in" ? "income" : "expense"} of ${rs(+amt)} under ${cat}.`);
+  history.replaceState(null, "", location.pathname + location.search);
+}
+addEventListener("hashchange", quick);
+$("bk-copy").onclick = async () => {
+  if (!ready) return;
+  const text = JSON.stringify(docs);
+  try { await navigator.clipboard.writeText(text); $("bk-msg").textContent = "Backup copied."; }
+  catch { $("bk-text").value = text; $("bk-text").select(); $("bk-msg").textContent = "Copy the selected text above."; }
+};
+// Restoring adds to what is here. An item with the same id is replaced by the backup's copy.
+$("bk-load").onclick = () => {
+  if (!ready) return;
+  let data;
+  try {
+    data = Object.entries(JSON.parse($("bk-text").value));
+    if (!data.length || !data.every(([,d]) => ["month","budget","goal","rec","cat","layout"].includes(d?.type))) throw 0;
+  } catch { $("bk-msg").textContent = "That isn't a complete backup. Copy it again and paste all of it."; return; }
+  for (const [id,d] of data) {
+    docs[id] = d.type === "month" ? {type:"month", items:{...docs[id]?.items, ...d.items}} : d;
+    save(id);
+  }
+  postDue(); $("bk-text").value = ""; $("bk-msg").textContent = "Backup restored.";
+};
+render();
+route();
+const local = () => {
+  col = null;
+  try { docs = JSON.parse(localStorage.getItem("gullak")) || {}; } catch {}
+  ready = true; $("status").hidden = true; navigator.storage?.persist?.(); postDue(); render(); quick();
+};
+const db = await window.claude?.use("db");
+const user = await window.claude?.use("user");
+const me = db && await user?.id();
+if (!me) local();
+else {
+  col = db.collection("data/users/"+me);
+  const timer = setTimeout(() => $("status").textContent = "Can't reach your data yet. Check your connection.", 10000);
+  col.onSnapshot(snap => {
+    if (snap.metadata.fromCache && !ready) return;
+    clearTimeout(timer);
+    // Ignore echoes of our own writes so newer local edits aren't overwritten.
+    if (!snap.metadata.hasPendingWrites) docs = Object.fromEntries(snap.docs.map(d => [d.id, structuredClone(d.data())]));
+    ready = true; $("status").hidden = true;
+    const fresh = !snap.metadata.fromCache && !snap.metadata.hasPendingWrites;
+    if (fresh) postDue();
+    render();
+    if (fresh) quick();
+  }, () => { clearTimeout(timer); $("status").textContent = "Your data couldn't be loaded. Reload to try again."; $("status").hidden = false; });
+}
+</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+</body></html>
