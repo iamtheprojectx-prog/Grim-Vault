@@ -83,6 +83,8 @@ summary{font-weight:700;cursor:pointer;padding-block:4px}details[open]>summary{m
     <div class="card"><h2>Reports</h2><div style="display:grid;gap:8px">
       <select id="r-span" aria-label="Period"><option value="week">Weekly</option><option value="month" selected>Monthly</option><option value="year">Yearly</option><option value="custom">Pick dates</option></select>
       <div id="r-step" style="display:flex;gap:8px"><button type="button" id="r-prev">← Earlier</button><button type="button" id="r-next">Later →</button></div>
+      <select id="r-cat" aria-label="Category"></select>
+      <select id="r-sub" aria-label="Sub-category"></select>
       <div id="r-dates" hidden><label class="mut">From<input type="date" id="r-from"></label><label class="mut">To<input type="date" id="r-to"></label></div>
     </div></div>
     <div id="report" style="display:flex;flex-direction:column;gap:12px;margin-top:12px"></div>
@@ -95,12 +97,31 @@ summary{font-weight:700;cursor:pointer;padding-block:4px}details[open]>summary{m
       <select id="e-type" hidden aria-label="Type"><option value="out">Expense</option><option value="in">Income</option><option value="dep">Deposit to a savings goal</option><option value="xfer">Move between bank and cash</option></select>
       <input id="e-amt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Amount (₹)" aria-label="Amount" required>
       <select id="e-cat" aria-label="Category or goal" required></select>
+      <select id="e-sub" aria-label="Sub-category"></select>
       <select id="e-acct" aria-label="Paid from or into"><option value="bank">Bank / UPI</option><option value="cash">Cash</option></select>
       <label class="mut">Repeat<select id="e-rep"><option value="">Does not repeat</option><option value="w">Every week</option><option value="m">Every month</option><option value="y">Every year</option></select></label>
       <label class="mut">Date, or first date if it repeats<input id="e-date" type="date" required></label>
       <input id="e-note" placeholder="Name or note (optional)" aria-label="Name or note" maxlength="80">
       <button>Save</button>
+      <button type="button" class="ghost" id="e-cancel" hidden>Cancel editing</button>
     </form>
+  </section>
+
+  <section id="v-fuel" hidden>
+    <div class="card"><h2>Log a fill-up</h2>
+    <form id="f-fuel">
+      <input id="fu-quick" aria-label="Type or dictate the fill-up" placeholder="Type or say: 3000 29L 8900km" autocomplete="off">
+      <p class="mut" style="margin:0">Fills the boxes below for you.</p>
+      <label class="mut">Amount paid (₹)<input id="fu-amt" type="number" inputmode="decimal" min="0.01" step="any"></label>
+      <label class="mut">Price per litre (₹)<input id="fu-price" type="number" inputmode="decimal" min="0.01" step="any"></label>
+      <label class="mut">Litres<input id="fu-l" type="number" inputmode="decimal" min="0.01" step="any"></label>
+      <label class="mut">Meter reading (km)<input id="fu-km" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label class="mut">Paid by<select id="fu-acct"><option value="bank">Bank / UPI</option><option value="cash">Cash</option></select></label>
+      <label class="mut">Date<input id="fu-date" type="date" required></label>
+      <p id="fu-preview" role="status" style="margin:0;white-space:pre-line"></p>
+      <button>Save fill-up</button>
+    </form></div>
+    <div id="fuel" style="display:flex;flex-direction:column;gap:12px;margin-top:12px"></div>
   </section>
 
   <section id="v-cats" hidden>
@@ -108,10 +129,11 @@ summary{font-weight:700;cursor:pointer;padding-block:4px}details[open]>summary{m
     <form id="f-cat">
       <select id="c-kind" aria-label="Used for"><option value="out">Expense</option><option value="save">Savings</option><option value="in">Income</option></select>
       <input id="c-name" placeholder="Category name" aria-label="Category name" maxlength="30" required>
+      <label class="mut">Inside<select id="c-parent"></select></label>
       <input id="c-emoji" placeholder="Emoji logo, e.g. 🐶" aria-label="Emoji logo" maxlength="8">
       <label class="mut">Or use your own picture as the logo<input id="c-file" type="file" accept="image/*"></label>
       <button>Save category</button>
-      <p class="mut">To change a logo, save the same name again with the new one.</p>
+      <p class="mut">Tap Edit on a category below to rename it, change its logo or move it.</p>
     </form>
     <div id="cats"></div>
     </details>
@@ -176,6 +198,7 @@ summary{font-weight:700;cursor:pointer;padding-block:4px}details[open]>summary{m
 <nav>
   <button data-v="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Home</button>
   <button data-v="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v8M8 12h8"/></svg>Add</button>
+  <button data-v="fuel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5h9v15M4 20h11M7 8h5M14 11h3v6a1.5 1.5 0 003 0V9l-3-3"/></svg>Fuel</button>
   <button data-v="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Reports</button>
   <button data-v="budget"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l12-3v3M15 13h2"/></svg>Budgets</button>
   <button data-v="goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01"/></svg>Goals</button>
@@ -201,7 +224,7 @@ const queue = {};
 function cats(kind){
   const map = new Map(Object.entries(DEFAULTS[kind]).map(([n,icon]) => [n,{name:n,icon,id:`cat-d-${kind}-${n}`,std:true}]));
   for (const [id,c] of ofType("cat")) if (c.kind === kind) {
-    if (c.hidden) map.delete(c.name); else map.set(c.name,{name:c.name,icon:c.icon,id,std:id.startsWith("cat-d-")});
+    if (c.hidden) map.delete(c.name); else map.set(c.name,{name:c.name,icon:c.icon,id,std:id.startsWith("cat-d-"),parent:c.parent});
   }
   return [...map.values()];
 }
@@ -215,7 +238,17 @@ function options(sel, list){
   sel.replaceChildren(...list.map(([v,t]) => { const o = el("option",null,t); o.value = v; return o; }));
   if (list.some(([v]) => v === old)) sel.value = old;
 }
-const catOptions = kind => cats(kind).map(c => [c.name, (c.icon.startsWith("data:") ? "" : c.icon+" ") + c.name]);
+// A sub-category whose parent was removed is treated as a main category.
+const tops = kind => { const all = cats(kind); return all.filter(c => !c.parent || !all.some(p => p.name === c.parent)); };
+const subs = (kind,parent) => cats(kind).filter(c => c.parent === parent);
+const pretty = c => (c.icon.startsWith("data:") ? "" : c.icon+" ") + c.name;
+const catOptions = kind => tops(kind).map(c => [c.name, pretty(c)]);
+const catText = e => e.sub ? `${e.cat} › ${e.sub}` : e.cat;
+function subSelect(){
+  const t = $("e-type").value, list = t === "out" || t === "in" ? subs(t, $("e-cat").value) : [];
+  options($("e-sub"), [["","No sub-category"], ...list.map(c => [c.name, pretty(c)])]);
+  $("e-sub").hidden = !list.length;
+}
 function refreshSelects(){
   const t = $("e-type").value;
   $("e-cat").hidden = t === "xfer"; $("e-cat").required = t !== "xfer";
@@ -224,10 +257,108 @@ function refreshSelects(){
   options($("e-acct"), [["bank",word+"bank / UPI"],["cash",word+"cash"]]);
   if (t !== "xfer") options($("e-cat"), t === "dep" ? ofType("goal").map(([id,g]) => [id,g.name]) : catOptions(t));
   if (t === "dep" && !$("e-cat").options.length) { options($("e-cat"), [["","Add a goal first (Goals tab)"]]); }
+  subSelect();
   options($("b-cat"), catOptions("out"));
   options($("g-cat"), catOptions("save"));
+  options($("c-parent"), [["","Nothing (main category)"], ...($("c-kind").value === "save" ? [] : catOptions($("c-kind").value))]);
 }
 
+let openCat = "";
+// Removes a category, hiding it if it is one of the built-in ones.
+function dropCat(kind,name){
+  for (const [id,c] of ofType("cat")) if (c.kind === kind && c.name === name) { delete docs[id]; save(id); }
+  if (Object.hasOwn(DEFAULTS[kind], name)) { const id = `cat-d-${kind}-${name}`; docs[id] = {type:"cat", kind, name, hidden:true}; save(id); }
+}
+const goalsIn = name => ofType("goal").filter(([,g]) => (g.cat || "Other") === name);
+function usesOf(kind,c){
+  if (kind === "save") return goalsIn(c.name).length;
+  const hit = e => e.kind === kind && (c.parent ? e.cat === c.parent && e.sub === c.name : e.cat === c.name);
+  return entries().filter(hit).length + ofType("rec").filter(([,r]) => hit(r.entry)).length;
+}
+// Renames or moves a category and carries its entries, repeats and budget with it.
+function moveCat(kind, c, to, target){
+  const {name, icon:pic, kind:next, parent} = to, kids = kind === "save" ? [] : subs(kind,c.name), from = c.parent && cats(kind).some(p => p.name === c.parent) ? c.parent : "";
+  const hit = e => e.kind === kind && (from ? e.cat === from && e.sub === c.name : e.cat === c.name);
+  const place = e => {
+    e.kind = next;
+    if (parent) { e.cat = parent; e.sub = name; }
+    else { e.cat = name; if (from) delete e.sub; }
+  };
+  let goalId;
+  if (kind !== "save" && next === "save" && usesOf(kind,c)) {
+    goalId = "goal-"+uid();
+    const d = new Date(); d.setMonth(d.getMonth()+6);
+    docs[goalId] = {type:"goal", name, target, saved:0, date:ymd(d), cat:name}; save(goalId);
+  }
+  const change = e => {
+    if (kind === "save") {
+      if (next === "save" || e.kind !== "dep" || !goalsIn(c.name).some(([id]) => id === e.goal)) return false;
+      // A withdrawal from savings becomes income, so balances stay the same.
+      e.kind = e.amt < 0 ? "in" : "out"; e.amt = Math.abs(e.amt); delete e.goal;
+      e.cat = e.kind === "out" && parent ? parent : name; if (e.kind === "out" && parent) e.sub = name; return true;
+    }
+    if (!hit(e)) return false;
+    if (next === "save") { e.kind = "dep"; e.goal = goalId; delete e.cat; delete e.sub; } else place(e);
+    return true;
+  };
+  for (const [id,m] of ofType("month")) { let changed = false; for (const e of Object.values(m.items)) changed = change(e) || changed; if (changed) save(id); }
+  for (const [id,r] of ofType("rec")) if (change(r.entry)) save(id);
+  if (kind === "save") for (const [id,g] of goalsIn(c.name)) { if (next === "save") docs[id] = {...g, cat:name}; else delete docs[id]; save(id); }
+  if (kind === "out") {
+    for (const [id,b] of ofType("budget")) if (b.cat === c.name) { if (next === "out" && !parent) docs[id] = {...b, cat:name}; else delete docs[id]; save(id); }
+    if (docs.layout) {
+      const swap = list => list?.map(k => k === "cat:"+c.name ? "cat:"+name : k);
+      docs.layout = {...docs.layout, order:swap(docs.layout.order), added:swap(docs.layout.added), hidden:swap(docs.layout.hidden)}; save("layout");
+    }
+  }
+  for (const x of kids) { docs[x.id] = {...docs[x.id], type:"cat", kind:next, name:x.name, icon:x.icon, parent:name}; save(x.id); }
+  dropCat(kind,c.name);
+  const std = Object.hasOwn(DEFAULTS[next], name), id = std ? `cat-d-${next}-${name}` : "cat-"+uid();
+  docs[id] = {type:"cat", kind:next, name, icon:pic, ...(parent && {parent})}; save(id);
+}
+function catEditor(kind,c){
+  const form = el("form"); form.style.cssText = "margin-block:8px 16px";
+  const field = (text, input) => { const l = el("label","mut",text); l.append(input); form.append(l); return input; };
+  const name = field("Name", el("input")); name.value = c.name; name.maxLength = 30; name.required = true;
+  const emoji = field("Emoji logo", el("input")); emoji.maxLength = 8; emoji.value = c.icon.startsWith("data:") ? "" : c.icon;
+  const file = field("Or a picture", el("input")); file.type = "file"; file.accept = "image/*";
+  const type = field("Type", el("select")); options(type, [["out","Expense"],["save","Savings"],["in","Income"]]); type.value = kind;
+  const inside = field("Inside", el("select"));
+  const goalBox = el("label","mut","Target for the new savings goal (₹)"), target = el("input");
+  target.type = "number"; target.min = "1"; target.step = "0.01"; target.inputMode = "decimal"; goalBox.append(target); form.append(goalBox);
+  const note = el("p","mut"), button = el("button",null,"Save changes"); note.setAttribute("role","status"); form.append(button, note);
+  let agreed = "";
+  const sync = () => {
+    options(inside, [["","Nothing (main category)"], ...(type.value === "save" || subs(kind,c.name).length ? [] : tops(type.value).filter(x => !(type.value === kind && x.name === c.name)).map(x => [x.name, pretty(x)]))]);
+    goalBox.hidden = !(kind !== "save" && type.value === "save" && usesOf(kind,c));
+    target.required = !goalBox.hidden; agreed = ""; note.textContent = "";
+  };
+  sync();
+  if (c.parent && [...inside.options].some(o => o.value === c.parent)) inside.value = c.parent;
+  type.onchange = sync; inside.onchange = () => agreed = "";
+  form.onsubmit = async ev => {
+    ev.preventDefault(); if (!ready) return;
+    const to = {name:name.value.trim(), kind:type.value, parent:inside.value, icon:emoji.value.trim() || c.icon};
+    if (!to.name) return;
+    if (cats(to.kind).some(x => x.name.toLowerCase() === to.name.toLowerCase() && !(to.kind === kind && x.name === c.name))) { note.textContent = "There is already a category with that name there."; return; }
+    if (to.kind === "save" && subs(kind,c.name).length) { note.textContent = "Move its sub-categories out first."; return; }
+    const uses = usesOf(kind,c);
+    if (uses && to.kind !== kind && (kind === "in" && to.kind === "save" || kind === "save" && to.kind === "in")) { note.textContent = "This one is in use, and income can't be swapped with savings. Move it to Expense instead."; return; }
+    try { if (file.files[0]) to.icon = await shrink(file.files[0]); } catch { note.textContent = "That picture couldn't be read. Try a JPG or PNG."; return; }
+    if (uses && to.kind !== kind) {
+      const key = to.kind+"|"+to.name;
+      if (agreed !== key) {
+        agreed = key;
+        note.textContent = kind === "save" ? "Its savings goals will be removed and their deposits become expenses. Tap Save changes again to confirm."
+          : to.kind === "save" ? "Its entries will become deposits to a new savings goal, and any budget for it is removed. Tap Save changes again to confirm."
+          : "Its entries will switch between expense and income, which changes your balances. Tap Save changes again to confirm.";
+        return;
+      }
+    }
+    openCat = ""; moveCat(kind, c, to, Math.round(+target.value*100)/100); render();
+  };
+  return form;
+}
 const saved = (id,g) => Math.round((g.saved + entries().filter(e => e.kind === "dep" && e.goal === id).reduce((s,e) => s + e.amt, 0)) * 100) / 100;
 function addEntry(e){
   const id = "m-"+e.date.slice(0,7);
@@ -282,11 +413,52 @@ function period(span, back){
 }
 const between = (from,to) => entries().filter(e => e.date >= from && e.date <= to);
 
+const entryCat = e => e.kind === "dep" ? docs[e.goal]?.cat || "Other" : e.cat;
+const KINDS = {out:["Expense","Spent"], in:["Income","Received"], dep:["Savings","Saved"]};
+// Fills the two filter lists and returns [kind, category, sub-category], or null for everything.
+function filterOptions(){
+  const rows = entries().filter(e => e.kind !== "xfer"), list = [["","All categories"]];
+  for (const kind of ["out","in","dep"]) {
+    const catKind = kind === "dep" ? "save" : kind;
+    const names = new Set([...tops(catKind).map(c => c.name), ...rows.filter(e => e.kind === kind).map(entryCat)]);
+    for (const n of names) list.push([kind+"|"+n, (kind === "out" ? "" : KINDS[kind][0]+": ") + n]);
+  }
+  options($("r-cat"), list);
+  const value = $("r-cat").value, [kind, ...rest] = value.split("|"), name = rest.join("|");
+  const kids = !value || kind === "dep" ? [] : [...new Set([...subs(kind,name).map(c => c.name), ...rows.filter(e => e.kind === kind && e.cat === name && e.sub).map(e => e.sub)])];
+  options($("r-sub"), [["","All sub-categories"], ...kids.map(n => [n,n])]);
+  $("r-sub").hidden = !kids.length;
+  return value ? [kind, name, $("r-sub").value] : null;
+}
+function filtered(box, span, from, to, kind, name, sub){
+  const match = e => e.kind === kind && entryCat(e) === name && (!sub || e.sub === sub);
+  const list = between(from,to).filter(match).sort((a,b) => b.date.localeCompare(a.date)), sum = total(list), word = KINDS[kind][1];
+  const card = title => { const c = el("div","card"); c.append(el("h2",null,title)); box.append(c); return c; };
+  const top = card(span_(from,to));
+  top.append(line(`${word} on ${sub || name}`, rs(sum)), line("Entries", String(list.length)));
+  $("r-next").disabled = offset >= 0;
+  if (span !== "custom") {
+    const [pf,pt] = period(span, offset-1);
+    top.append(line(`The ${span} before`, rs(total(between(pf,pt).filter(match)))));
+  }
+  if (!list.length) return;
+  const kids = !sub && list.some(e => e.sub);
+  if (kids) {
+    const split = card("By sub-category"), by = new Map();
+    for (const e of list) by.set(e.sub || "No sub-category", r2((by.get(e.sub || "No sub-category")||0) + e.amt));
+    for (const [k,v] of [...by].sort((a,b) => b[1]-a[1])) split.append(line(k, rs(v)));
+  }
+  const all = card("Entries");
+  for (const e of list.slice(0,100)) all.append(line(`${e.note || e.sub || name} · ${nice(e.date)}`, rs(e.amt)));
+  if (list.length > 100) all.append(el("p","mut",`Showing the newest 100 of ${list.length}. Pick a shorter period to see the rest.`));
+}
 function report(){
   const span = $("r-span").value, box = $("report"); box.replaceChildren();
   $("r-step").hidden = span === "custom"; $("r-dates").hidden = span !== "custom";
   const [from,to] = period(span, offset);
   if (!from || !to || from > to) { box.append(el("p","mut","Choose a From date and a later To date.")); return; }
+  const sel = filterOptions();
+  if (sel) { filtered(box, span, from, to, ...sel); return; }
   const list = between(from,to), inc = total(list.filter(e => e.kind === "in")), spent = total(list.filter(e => e.kind === "out")), sv = total(list.filter(e => e.kind === "dep"));
   const card = title => { const c = el("div","card"); c.append(el("h2",null,title)); box.append(c); return c; };
   const sum = card(span_(from,to));
@@ -338,6 +510,144 @@ function report(){
     for (const y of years) { const l = between(y+"-01-01", y+"-12-31"); trends.append(line(y, `+${rs(total(l.filter(e => e.kind === "in")))} / −${rs(total(l.filter(e => e.kind === "out")))}`)); }
   }
 }
+
+// ---- Fuel. Litres and meter readings come from the fill-up itself or are read from an entry's note.
+const FUEL = /^(fuel|petrol|diesel)$/i;
+const num = v => v ? +v.replace(/[ ,]/g,"") : 0;
+function readFuel(text){
+  let t = " " + String(text || "") + " ";
+  const take = re => { const m = t.match(re); if (!m) return 0; t = t.replace(m[0]," "); return num(m[1]); };
+  const price = take(/(?:@|price|rate)\s*(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?)/i) || take(/(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?)\s*(?:\/|per )\s*(?:l|ltr|lit(?:re|er))\b/i);
+  const l = take(/(\d+(?: ?\.\d+)?)\s*(?:lit(?:re|er)s?|ltrs?|lts?|l(?![a-z])|l(?=at))/i);
+  const km = take(/(\d+(?:\.\d+)?)\.?\s*(?:kms?|kilomet(?:re|er)s?)\b/i) || take(/(?:\bat|odo(?:meter)?|reading)\s*(\d+(?:\.\d+)?)/i) || take(/(?<=^\s*)at\s*(\d+(?:\.\d+)?)/i);
+  const amt = take(/(?:rs\.?|₹|inr|amount|paid)\s*(\d[\d,]*(?:\.\d+)?)/i) || take(/(\d[\d,]*(?:\.\d+)?)\s*(?:rs\b|rupees)/i) || take(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?![\w.])/);
+  return {price, l, km, amt};
+}
+const isFuel = e => e.kind === "out" && (e.fuel || FUEL.test(e.sub || e.cat));
+function fuelRows(){
+  return entries().filter(isFuel).map(e => {
+    const read = e.fuel || readFuel(e.note), l = read.l || 0, km = read.km || 0;
+    return {e, l, km, est:!!read.est, price:l ? r2(e.amt/l) : 0};
+  }).sort((a,b) => a.e.date.localeCompare(b.e.date) || a.km - b.km);
+}
+// Mileage between two readings, counting the litres of any fill-ups in between that have no reading.
+function segments(rows){
+  let prev = 0, litres = 0, missing = false; const out = [];
+  for (const f of rows) {
+    litres += f.l; missing ||= !f.l;
+    if (!f.km) continue;
+    if (prev && f.km > prev && litres && !missing) out.push({f, km:r2(f.km-prev), l:litres, kmpl:(f.km-prev)/litres});
+    prev = f.km; litres = 0; missing = false;
+  }
+  // Readings far from the usual figure mean a skipped fill-up or a reset meter.
+  const sorted = out.map(x => x.kmpl).sort((a,b) => a-b), mid = sorted[sorted.length >> 1];
+  return out.filter(x => x.kmpl > mid*.55 && x.kmpl < mid*1.55);
+}
+const average = segs => { const l = segs.reduce((s,x) => s+x.l,0); return l ? segs.reduce((s,x) => s+x.km,0)/l : 0; };
+const fuelAverage = rows => average(segments(rows));
+const lastPrice = () => fuelRows().filter(f => f.price && !f.est).at(-1)?.price || 0;
+const change = (now, was, unit) => !was ? "" : Math.abs(now-was) < .005 ? "same" : `${now > was ? "▲" : "▼"} ${unit(Math.abs(now-was))}`;
+const typed = id => $(id).dataset.auto ? 0 : +$(id).value || 0;
+const auto = (id, v) => { $(id).value = v ? r2(v) : ""; $(id).dataset.auto = v ? "1" : ""; };
+// Works out whichever of amount, price and litres is missing.
+function fuelSums(){
+  const amt = typed("fu-amt"), l = typed("fu-l"), own = typed("fu-price"), price = own || (amt && l ? amt/l : lastPrice());
+  if (!own) auto("fu-price", price);
+  if (!l) auto("fu-l", amt && price ? amt/price : 0);
+  if (!amt) auto("fu-amt", l && price ? l*price : 0);
+  fuelPreview();
+}
+function fuelPreview(){
+  const rows = fuelRows(), l = +$("fu-l").value, price = +$("fu-price").value, km = +$("fu-km").value, was = lastPrice();
+  const before = rows.filter(f => f.km && f.e.date <= $("fu-date").value).at(-1), out = [];
+  if (price && was) out.push(`Price vs last fill: ${change(price, was, rs)} (was ${rs(was)})`);
+  if (km && before) {
+    const d = km - before.km, avg = fuelAverage(rows);
+    if (d <= 0) out.push(`This reading isn't higher than the last one (${before.km} km). Fine if you reset the meter.`);
+    else if (l) out.push(`${r2(d)} km since the last reading, about ${(d/l).toFixed(1)} km/l${avg ? ` (your average ${avg.toFixed(1)})` : ""}`);
+  }
+  if ($("fu-l").dataset.auto && l) out.push("Litres are estimated from the price. Type them if you have the bill.");
+  $("fu-preview").textContent = out.join("\n");
+}
+function fuelCategory(){
+  const found = cats("out").find(c => FUEL.test(c.name));
+  if (found) return found.parent ? {cat:found.parent, sub:found.name} : {cat:found.name};
+  if (!cats("out").some(c => c.name === "Car")) { const id = "cat-"+uid(); docs[id] = {type:"cat", kind:"out", name:"Car", icon:"🚖"}; save(id); }
+  const id = "cat-"+uid(); docs[id] = {type:"cat", kind:"out", name:"Fuel", icon:"⛽", parent:"Car"}; save(id);
+  return {cat:"Car", sub:"Fuel"};
+}
+function fuelView(){
+  if (!$("fu-price").value) auto("fu-price", lastPrice());
+  const box = $("fuel"); box.replaceChildren();
+  const rows = fuelRows(), segs = segments(rows);
+  const card = title => { const c = el("div","card"); c.append(el("h2",null,title)); box.append(c); return c; };
+  if (!rows.length) { card("Your mileage").append(el("p","mut","No fill-ups yet. Save one above to start comparing.")); return; }
+  const last = rows.at(-1), priced = rows.filter(f => f.price && !f.est), prev = priced.at(-2), avg = average(segs);
+  const sum = card("Your mileage");
+  sum.append(line("Last price", lastPrice() ? rs(lastPrice())+" per litre" : "Not known"));
+  if (prev) sum.append(line("Change from the fill before", change(priced.at(-1).price, prev.price, rs)));
+  if (avg) {
+    const km = segs.reduce((s,x) => s+x.km,0), cost = segs.reduce((s,x) => s+x.l*(x.f.price || lastPrice()),0);
+    sum.append(line("Average mileage", avg.toFixed(1)+" km/l"), line("Latest mileage", segs.at(-1).kmpl.toFixed(1)+" km/l"), line("Running cost", rs(r2(cost/km))+" per km"));
+  }
+  sum.append(el("p","mut","Mileage is an estimate, most accurate when you fill the tank full. Readings with a gap or a meter reset are left out."));
+
+  const now = new Date();
+  const stats = key => {
+    const list = rows.filter(f => f.e.date.startsWith(key)), l = list.reduce((s,f) => s+f.l,0), paid = list.filter(f => f.l).reduce((s,f) => s+f.e.amt,0);
+    return {spent:total(list.map(f => f.e)), l:r2(l), price:l ? r2(paid/l) : 0, kmpl:average(segs.filter(x => x.f.e.date.startsWith(key)))};
+  };
+  const compare = (title, a, an, b, bn) => {
+    const c = card(title), A = stats(a), B = stats(b), t = el("table"); t.style.cssText = "width:100%;border-collapse:collapse;text-align:right";
+    const tr = (...cells) => { const r = el("tr"); cells.forEach((v,i) => { const d = el("td",null,v); d.style.cssText = "padding:6px 0;border-top:1px solid var(--line)" + (i ? "" : ";text-align:left"); r.append(d); }); t.append(r); };
+    tr("", bn, an);
+    tr("Spent", rs(B.spent), rs(A.spent));
+    tr("Litres", String(B.l), String(A.l));
+    tr("Price/L", B.price ? rs(B.price) : "–", A.price ? rs(A.price) : "–");
+    tr("km/l", B.kmpl ? B.kmpl.toFixed(1) : "–", A.kmpl ? A.kmpl.toFixed(1) : "–");
+    c.append(t);
+  };
+  const month = d => ymd(d).slice(0,7), name = d => d.toLocaleString("en-IN",{month:"short"});
+  const m0 = new Date(now.getFullYear(), now.getMonth(), 1), m1 = new Date(now.getFullYear(), now.getMonth()-1, 1);
+  compare("Month by month", month(m0), name(m0), month(m1), name(m1));
+  compare("Year by year", String(now.getFullYear()), String(now.getFullYear()), String(now.getFullYear()-1), String(now.getFullYear()-1));
+
+  const trend = card("Price per litre"), some = priced.slice(-12);
+  if (some.length > 1) {
+    const max = Math.max(...some.map(f => f.price)), min = Math.min(...some.map(f => f.price)), bars = el("div","trend");
+    // Bars start a little below the lowest price so small changes can be seen.
+    for (const f of some) { const i = el("i"); i.style.height = (20 + 80*(max === min ? 1 : (f.price-min)/(max-min)))+"%"; i.title = `${f.e.date}: ${rs(f.price)}`; bars.append(i); }
+    const axis = el("div","axis mut"); axis.append(el("span",null,nice(some[0].e.date)), el("span",null,nice(some.at(-1).e.date)));
+    trend.append(el("p","mut",`Last ${some.length} fills: lowest ${rs(min)}, highest ${rs(max)}`), bars, axis);
+  } else trend.append(el("p","mut","Two fill-ups with litres are needed."));
+
+  const list = card("Fill-ups");
+  for (const f of [...rows].reverse().slice(0,50)) {
+    const r = el("div","row"), left = el("div");
+    left.append(el("div",null,`${rs(f.e.amt)} · ${f.l ? f.l+" L"+(f.est ? " (est.)" : "") : "litres not noted"}`),
+      el("div","mut",[nice(f.e.date), f.price && rs(f.price)+"/L", f.km ? f.km+" km" : "no reading"].filter(Boolean).join(" · ")));
+    r.append(left, delButton("Delete", () => { const id = "m-"+f.e.date.slice(0,7); delete docs[id].items[f.e.id]; save(id); })); list.append(r);
+  }
+}
+$("fu-quick").oninput = () => {
+  const r = readFuel($("fu-quick").value);
+  for (const [id,v] of [["fu-amt",r.amt],["fu-price",r.price],["fu-l",r.l],["fu-km",r.km]]) { $(id).value = v || ""; $(id).dataset.auto = ""; }
+  fuelSums();
+};
+for (const id of ["fu-amt","fu-price","fu-l"]) $(id).oninput = () => { $(id).dataset.auto = ""; fuelSums(); };
+$("fu-km").oninput = $("fu-date").onchange = fuelPreview;
+$("fu-date").value = ymd(new Date());
+$("f-fuel").onsubmit = ev => {
+  ev.preventDefault(); if (!ready) return;
+  const amt = r2(+$("fu-amt").value), l = r2(+$("fu-l").value), km = +$("fu-km").value, date = $("fu-date").value;
+  if (!(amt > 0)) { $("fu-preview").textContent = "Enter the amount paid, or the litres and price."; return; }
+  const est = !!$("fu-l").dataset.auto;
+  addEntry({id:uid(), kind:"out", amt, ...fuelCategory(), acct:$("fu-acct").value, date,
+    note:[l && !est && l+" L", km && "at "+km+" km"].filter(Boolean).join(" "), fuel:{l, km, ...(est && {est})}});
+  $("f-fuel").reset(); $("fu-date").value = ymd(new Date());
+  for (const id of ["fu-amt","fu-price","fu-l"]) $(id).dataset.auto = "";
+  $("fu-preview").textContent = "Saved."; fuelView();
+};
 
 const LOOK = {look:"reaper", accent:"#d9392f", back:"#0a0808"};
 const firstLogo = document.querySelector(".logo").src;
@@ -412,7 +722,7 @@ function bar(value, max, over){
   wrap.append(i); return wrap;
 }
 
-const WIDGETS = ["Quick add","Today and this week","Top spending","Budgets","Upcoming payments"];
+const WIDGETS = ["Fuel","Quick add","Today and this week","Top spending","Budgets","Upcoming payments"];
 function go(view, target){
   document.querySelector(`nav [data-v=${view}]`).click();
   const node = target && document.querySelector(target);
@@ -435,7 +745,7 @@ function makeTappable(key, card){
     return;
   }
   const actions = {"Left this month":toReport("month"), "Savings goals":() => go("goal"), "Where it went":toReport("month"), "Last 6 months":toReport("year"),
-    "Recent entries":() => go("add","#extra"), "Today and this week":toReport("week"), "Top spending":toReport("month"), "Budgets":() => go("budget"), "Upcoming payments":() => go("add","#extra")};
+    "Recent entries":() => go("add","#extra"), "Today and this week":toReport("week"), "Top spending":toReport("month"), "Budgets":() => go("budget"), "Upcoming payments":() => go("add","#extra"), "Fuel":() => go("fuel")};
   const action = actions[key] || (key.startsWith("cat:") ? toReport("month") : null);
   if (action) tap(card, key, action);
 }
@@ -449,7 +759,11 @@ function widget(key, layout){
     head(n.title); const p = el("p",null,n.text); p.style.whiteSpace = "pre-line"; card.append(p);
   } else if (key.startsWith("cat:")) {
     const name = key.slice(4); head(name+" this month");
-    const big = el("div","big"); big.append(icon("out",name), rs(spentIn(e => e.cat === name && e.date.startsWith(month)))); card.append(big);
+    const big = el("div","big"); big.append(icon("out",name), rs(spentIn(e => (e.cat === name || e.sub === name) && e.date.startsWith(month)))); card.append(big);
+  } else if (key === "Fuel") {
+    head(key); const all = fuelRows(), last = all.at(-1);
+    if (!last) card.append(el("p","mut","No fill-ups yet."));
+    else card.append(line("Last price", last.price ? rs(last.price)+" per litre" : "Not known"), line("Average mileage", fuelAverage(all) ? fuelAverage(all).toFixed(1)+" km/l" : "Not enough readings"), line("This month",rs(total(all.filter(f => f.e.date.startsWith(month)).map(f => f.e)))));
   } else if (key === "Quick add") {
     head(key); const two = el("div","two");
     for (const [text,type] of [["+ Expense","out"],["+ Income","in"]]) {
@@ -579,8 +893,8 @@ function render(){
     for (const e of recent) {
       const r = el("div","row"), left = el("div"), right = el("div");
       const goal = e.kind === "dep" ? docs[e.goal] : null;
-      const label = e.kind === "dep" ? (goal?.name || "Deleted goal") : e.kind === "xfer" ? (e.to === "cash" ? "Bank to cash" : "Cash to bank") : e.cat;
-      const title = el("div"); title.append(e.kind === "xfer" ? el("span","ic","🔁") : icon(e.kind === "dep" ? "save" : e.kind, goal ? goal.cat : e.cat), e.note || label);
+      const label = e.kind === "dep" ? (goal?.name || "Deleted goal") : e.kind === "xfer" ? (e.to === "cash" ? "Bank to cash" : "Cash to bank") : catText(e);
+      const title = el("div"); title.append(e.kind === "xfer" ? el("span","ic","🔁") : icon(e.kind === "dep" ? "save" : e.kind, goal ? goal.cat : e.sub || e.cat), e.note || label);
       left.append(title, el("div","mut",(e.kind === "dep" ? "Savings · " : "")+label+" · "+nice(e.date)+(e.acct === "cash" && e.kind !== "xfer" ? " · cash" : "")));
       right.append(el("div","num",(e.kind === "xfer" ? "" : e.kind === "in" || e.amt < 0 ? "+" : "−") + rs(Math.abs(e.amt))));
       if (view === "add") right.append(delButton("Delete", () => { const id = "m-"+e.date.slice(0,7); delete docs[id].items[e.id]; save(id); }));
@@ -592,7 +906,9 @@ function render(){
         const e = r.entry, name = e.note || (e.kind === "dep" ? docs[e.goal]?.name : e.kind === "xfer" ? "Transfer" : e.cat);
         const row = el("div","row"), left = el("div");
         left.append(el("div",null,`${name} · ${rs(e.amt)}`), el("div","mut",`${EVERY[r.every]} ${e.kind === "dep" ? "deposit" : e.kind === "xfer" ? "transfer" : e.kind === "in" ? "income" : "expense"} · next ${nice(occurrence(r, r.done))}`));
-        row.append(left, delButton("Stop", () => { delete docs[rid]; save(rid); })); reps.append(row);
+        const edit = el("button","ghost","Edit"); edit.type = "button"; edit.onclick = () => editRepeat(rid);
+        const acts = el("div"); acts.style.cssText = "display:flex;gap:6px"; acts.append(edit, delButton("Stop", () => { delete docs[rid]; if (editing === rid) stopEditing(); save(rid); }));
+        row.append(left, acts); reps.append(row);
       }
       extra.append(reps);
     }
@@ -611,6 +927,7 @@ function render(){
     arrange(extra);
   }
   if (view === "report") report();
+  if (view === "fuel") fuelView();
 
   const bs = $("budgets"); bs.replaceChildren();
   for (const [id,b] of ofType("budget")) {
@@ -647,25 +964,59 @@ function render(){
   const cs = $("cats"); cs.replaceChildren();
   for (const [kind,title] of [["out","Expense"],["save","Savings"],["in","Income"]]) {
     cs.append(el("h2",null,title));
-    for (const c of cats(kind)) {
+    const rows = tops(kind).flatMap(c => [[c,false], ...subs(kind,c.name).map(x => [x,true])]);
+    for (const [c,isSub] of rows) {
       const r = el("div","row"), left = el("div"); left.append(icon(kind,c.name), c.name);
-      r.append(left, delButton("Remove", () => {
-        if (c.std) docs[c.id] = {type:"cat", kind, name:c.name, hidden:true}; else delete docs[c.id];
-        save(c.id);
+      if (isSub) left.style.paddingLeft = "24px";
+      const edit = el("button","ghost","Edit"); edit.type = "button";
+      const open = openCat === kind+"|"+c.name;
+      edit.onclick = () => { openCat = open ? "" : kind+"|"+c.name; render(); };
+      const acts = el("div"); acts.style.cssText = "display:flex;gap:6px";
+      acts.append(edit, delButton("Remove", () => {
+        for (const x of subs(kind,c.name)) { delete docs[x.id].parent; save(x.id); }
+        dropCat(kind,c.name); save(c.id);
       }));
-      cs.append(r);
+      r.append(left, acts); cs.append(r);
+      if (open) cs.append(catEditor(kind,c));
     }
   }
   if (focused?.startsWith("amt-")) $(focused)?.focus();
   lock(!ready);
 }
 
+let editing = null;
+const addTitle = () => document.querySelector("#v-add h2");
+function editRepeat(id){
+  const r = docs[id], e = r.entry; editing = id;
+  $("e-type").value = e.kind; refreshSelects();
+  $("e-amt").value = e.amt;
+  if (e.kind !== "xfer") {
+    const value = e.kind === "dep" ? e.goal : e.cat;
+    // Keep a category that has since been removed, so saving doesn't silently change it.
+    if (![...$("e-cat").options].some(o => o.value === value)) $("e-cat").add(new Option(value, value));
+    $("e-cat").value = value; subSelect(); $("e-sub").value = e.sub || "";
+  }
+  $("e-acct").value = e.acct || "bank"; $("e-rep").value = r.every; $("e-rep").options[0].disabled = true;
+  $("e-date").value = occurrence(r, r.done); $("e-note").value = e.note || "";
+  $("seg").hidden = true; $("e-cancel").hidden = false; addTitle().textContent = "Edit repeating entry";
+  scrollTo(0,0);
+}
+function stopEditing(){
+  editing = null; $("e-rep").options[0].disabled = false; $("seg").hidden = false; $("e-cancel").hidden = true;
+  addTitle().textContent = "Add an entry"; $("e-amt").value = ""; $("e-note").value = ""; $("e-rep").value = ""; $("e-date").value = ymd(new Date());
+}
+$("e-cancel").onclick = stopEditing;
+$("e-cat").onchange = subSelect;
+$("c-kind").onchange = refreshSelects;
+$("r-cat").onchange = () => { $("r-sub").value = ""; render(); };
+$("r-sub").onchange = () => render();
 $("e-type").onchange = refreshSelects;
 $("e-date").value = ymd(new Date());
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.removeAttribute("aria-current"));
   b.setAttribute("aria-current","page");
-  for (const v of ["home","add","budget","goal","cats","report"]) $("v-"+v).hidden = v !== b.dataset.v;
+  if (editing && b.dataset.v !== "add") stopEditing();
+  for (const v of ["home","add","budget","goal","cats","report","fuel"]) $("v-"+v).hidden = v !== b.dataset.v;
   render(); scrollTo(0,0);
 });
 $("f-entry").onsubmit = ev => {
@@ -673,7 +1024,17 @@ $("f-entry").onsubmit = ev => {
   const kind = $("e-type").value, pick = $("e-cat").value, every = $("e-rep").value, date = $("e-date").value;
   if (!pick && kind !== "xfer") return;
   const acct = $("e-acct").value;
-  const entry = {kind, amt:Math.round(+$("e-amt").value*100)/100, note:$("e-note").value.trim(), acct, ...(kind === "dep" ? {goal:pick} : kind === "xfer" ? {to: acct === "bank" ? "cash" : "bank"} : {cat:pick})};
+  const entry = {kind, amt:Math.round(+$("e-amt").value*100)/100, note:$("e-note").value.trim(), acct, ...(kind === "dep" ? {goal:pick} : kind === "xfer" ? {to: acct === "bank" ? "cash" : "bank"} : {cat:pick, ...($("e-sub").value && {sub:$("e-sub").value})})};
+  if (editing) {
+    const old = docs[editing], was = editing;
+    if (!old) { stopEditing(); return; }
+    // Same schedule keeps its place; a new one starts again under a new id so past entries aren't overwritten.
+    const same = old.every === every && occurrence(old, old.done) === date;
+    const id = same ? was : "rec-"+uid();
+    docs[id] = same ? {...old, entry} : {type:"rec", every, start:date, done:0, entry};
+    if (!same) delete docs[was];
+    stopEditing(); save(id); if (!same) save(was); postDue(); return;
+  }
   if (every) { const id = "rec-"+uid(); docs[id] = {type:"rec", every, start:date, done:0, entry}; save(id); postDue(); }
   else addEntry({...entry, id:uid(), date});
   $("e-amt").value = ""; $("e-note").value = ""; $("e-rep").value = "";
@@ -694,7 +1055,8 @@ $("f-cat").onsubmit = async ev => {
   try { if (file) pic = await shrink(file); } catch { $("status").textContent = "That picture couldn't be read. Try a JPG or PNG."; $("status").hidden = false; return; }
   const n = old?.name || name;
   const id = old?.id || (Object.hasOwn(DEFAULTS[kind], n) ? `cat-d-${kind}-${n}` : "cat-"+uid());
-  docs[id] = {type:"cat", kind, name:n, icon:pic || old?.icon || "🏷️"};
+  const parent = $("c-parent").value || old?.parent;
+  docs[id] = {type:"cat", kind, name:n, icon:pic || old?.icon || "🏷️", ...(parent && parent !== n && !subs(kind,n).length && {parent})};
   save(id); ev.target.reset(); $("c-kind").value = kind;
 };
 $("f-budget").onsubmit = ev => {
