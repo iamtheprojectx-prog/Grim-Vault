@@ -249,12 +249,13 @@ function subSelect(){
   options($("e-sub"), [["","No sub-category"], ...list.map(c => [c.name, pretty(c)])]);
   $("e-sub").hidden = !list.length;
 }
+const NOT_FROM = "Don't change my balance (net worth only)";
 function refreshSelects(){
   const t = $("e-type").value;
   $("e-cat").hidden = t === "xfer"; $("e-cat").required = t !== "xfer";
   for (const b of $("seg").children) b.setAttribute("aria-pressed", String(b.dataset.t === t));
   const word = t === "xfer" || t === "dep" ? "From " : t === "in" ? "Into " : "Paid by ";
-  options($("e-acct"), [["bank",word+"bank / UPI"],["cash",word+"cash"]]);
+  options($("e-acct"), [["bank",word+"bank / UPI"],["cash",word+"cash"], ...(t === "dep" ? [["none",NOT_FROM]] : [])]);
   if (t !== "xfer") options($("e-cat"), t === "dep" ? ofType("goal").map(([id,g]) => [id,g.name]) : catOptions(t));
   if (t === "dep" && !$("e-cat").options.length) { options($("e-cat"), [["","Add a goal first (Goals tab)"]]); }
   subSelect();
@@ -391,7 +392,7 @@ const total = list => r2(list.reduce((s,e) => s + e.amt, 0));
 function balances(day){
   const b = {bank:docs.opening?.bank || 0, cash:docs.opening?.cash || 0};
   for (const e of entries()) {
-    if (e.date > day) continue;
+    if (e.date > day || e.acct === "none") continue;
     const a = e.acct === "cash" ? "cash" : "bank";
     if (e.kind === "xfer") { b[a] -= e.amt; b[e.to] += e.amt; }
     else b[a] += e.kind === "in" ? e.amt : -e.amt;
@@ -459,7 +460,7 @@ function report(){
   if (!from || !to || from > to) { box.append(el("p","mut","Choose a From date and a later To date.")); return; }
   const sel = filterOptions();
   if (sel) { filtered(box, span, from, to, ...sel); return; }
-  const list = between(from,to), inc = total(list.filter(e => e.kind === "in")), spent = total(list.filter(e => e.kind === "out")), sv = total(list.filter(e => e.kind === "dep"));
+  const list = between(from,to), inc = total(list.filter(e => e.kind === "in")), spent = total(list.filter(e => e.kind === "out")), sv = total(list.filter(e => e.kind === "dep" && e.acct !== "none"));
   const card = title => { const c = el("div","card"); c.append(el("h2",null,title)); box.append(c); return c; };
   const sum = card(span_(from,to));
   sum.append(line("Income",rs(inc)), line("Spent",rs(spent)), line("Saved to goals",rs(sv)), line("Left over",rs(r2(inc-spent-sv))));
@@ -845,7 +846,7 @@ function render(){
   const sum = (list, type) => Math.round(list.filter(e => e.kind === type).reduce((s,e) => s + e.amt, 0) * 100) / 100;
   const cur = all.filter(e => e.date.startsWith(month));
   const inc = sum(cur,"in"), out = sum(cur,"out");
-  const dep = sum(cur,"dep");
+  const dep = sum(cur.filter(e => e.acct !== "none"),"dep");
   refreshSelects();
   const before = balances(month+"-00"), upto = balances(month+"-31");
   const pick = styleNow().head || "left", nowB = balances(ymd(now));
@@ -895,7 +896,7 @@ function render(){
       const goal = e.kind === "dep" ? docs[e.goal] : null;
       const label = e.kind === "dep" ? (goal?.name || "Deleted goal") : e.kind === "xfer" ? (e.to === "cash" ? "Bank to cash" : "Cash to bank") : catText(e);
       const title = el("div"); title.append(e.kind === "xfer" ? el("span","ic","🔁") : icon(e.kind === "dep" ? "save" : e.kind, goal ? goal.cat : e.sub || e.cat), e.note || label);
-      left.append(title, el("div","mut",(e.kind === "dep" ? "Savings · " : "")+label+" · "+nice(e.date)+(e.acct === "cash" && e.kind !== "xfer" ? " · cash" : "")));
+      left.append(title, el("div","mut",(e.kind === "dep" ? "Savings · " : "")+label+" · "+nice(e.date)+(e.acct === "cash" && e.kind !== "xfer" ? " · cash" : e.acct === "none" ? " · balance unchanged" : "")));
       right.append(el("div","num",(e.kind === "xfer" ? "" : e.kind === "in" || e.amt < 0 ? "+" : "−") + rs(Math.abs(e.amt))));
       if (view === "add") right.append(delButton("Delete", () => { const id = "m-"+e.date.slice(0,7); delete docs[id].items[e.id]; save(id); }));
       r.append(left,right); card.append(r);
@@ -939,7 +940,7 @@ function render(){
   }
 
   // Keep goal amounts someone is still typing.
-  const typed = {}; document.querySelectorAll("#goals input").forEach(i => typed[i.id] = i.value);
+  const typed = {}; document.querySelectorAll("#goals input, #goals select").forEach(i => typed[i.id] = i.value);
   const focused = document.activeElement?.id;
   const gs = $("goals"); gs.replaceChildren();
   for (const [id,g] of ofType("goal")) {
@@ -953,11 +954,25 @@ function render(){
       el("div","mut",`${g.cat || "Other"} · ${rs(have)} of ${rs(g.target)} · by ${nice(g.date)}`),
       el("div","mut", need ? `Save about ${rs(Math.ceil(need/monthsLeft))} a month` : "Goal reached"));
     const form = el("form"), input = el("input");
-    input.id = "amt-"+id; input.type = "number"; input.step = "0.01"; input.inputMode = "decimal";
-    input.placeholder = "Add savings (minus to withdraw)"; input.value = typed[input.id] || "";
+    input.id = "amt-"+id; input.type = "number"; input.step = "0.01"; input.min = "0.01"; input.inputMode = "decimal";
+    input.placeholder = "Amount (₹)"; input.value = typed[input.id] || "";
     input.setAttribute("aria-label","Amount for "+g.name);
-    form.append(input, el("button",null,"Update"));
-    form.onsubmit = ev => { ev.preventDefault(); const v = parseFloat(input.value); if (!ready || !v) return; input.value = ""; const amt = Math.max(-have, Math.round(v*100)/100); if (amt) addEntry({id:uid(), kind:"dep", goal:id, amt, date:ymd(new Date()), note:amt < 0 ? "Withdrawal" : ""}); };
+    const acct = el("select"); acct.id = "acc-"+id; acct.setAttribute("aria-label","Where the money comes from or goes");
+    options(acct, [["bank","Bank / UPI"],["cash","Cash"],["none",NOT_FROM]]); acct.value = typed[acct.id] || "bank";
+    const msg = el("p","mut"); msg.setAttribute("role","status");
+    const move = sign => {
+      const v = r2(parseFloat(input.value));
+      if (!ready) return;
+      if (!(v > 0)) { msg.textContent = "Type an amount first."; return; }
+      if (sign < 0 && v > saved(id,g)) { msg.textContent = `You can withdraw up to ${rs(saved(id,g))}.`; return; }
+      input.value = "";
+      addEntry({id:uid(), kind:"dep", goal:id, amt:sign*v, acct:acct.value, date:ymd(new Date()), note:sign < 0 ? "Withdrawal" : ""});
+      render();
+    };
+    const two = el("div","two"), add = el("button",null,"Add"), out = el("button","ghost","Withdraw");
+    out.type = "button"; out.onclick = () => move(-1); two.append(add, out);
+    form.append(input, acct, two, msg);
+    form.onsubmit = ev => { ev.preventDefault(); move(1); };
     box.append(form, delButton("Delete goal", () => { for (const [rid,r] of ofType("rec")) if (r.entry.goal === id) { delete docs[rid]; save(rid); } delete docs[id]; save(id); }));
     gs.append(box);
   }
