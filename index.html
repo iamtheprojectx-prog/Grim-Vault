@@ -120,6 +120,14 @@ summary{font-weight:700;cursor:pointer;padding-block:4px}details[open]>summary{m
       <label class="mut">Date<input id="fu-date" type="date" required></label>
       <p id="fu-preview" role="status" style="margin:0;white-space:pre-line"></p>
       <button>Save fill-up</button>
+      <button type="button" class="ghost" id="fu-cancel" hidden>Cancel editing</button>
+    </form></div>
+    <div class="card" id="car-update" style="margin-top:12px"><h2>Update car status</h2>
+    <form id="f-car">
+      <label class="mut">Meter reading now (km)<input id="car-km" type="number" inputmode="decimal" min="0" step="any" required></label>
+      <label class="mut">Fuel in the tank now (litres, optional)<input id="car-l" type="number" inputmode="decimal" min="0" step="any"></label>
+      <p class="mut" style="margin:0">Enter the litres once, ideally just after filling to full. After that only the reading is needed.</p>
+      <button>Update</button><p class="mut" id="car-msg" role="status" style="margin:0"></p>
     </form></div>
     <div id="fuel" style="display:flex;flex-direction:column;gap:12px;margin-top:12px"></div>
   </section>
@@ -264,7 +272,27 @@ function refreshSelects(){
   options($("c-parent"), [["","Nothing (main category)"], ...($("c-kind").value === "save" ? [] : catOptions($("c-kind").value))]);
 }
 
-let openCat = "";
+let openCat = "", openGoal = "";
+function goalEditor(id,g){
+  const form = el("form"); form.style.cssText = "margin-block:8px 16px";
+  const field = (text, input, value) => { const l = el("label","mut",text); l.append(input); form.append(l); input.value = value; return input; };
+  const name = field("Goal name", el("input"), g.name); name.required = true; name.maxLength = 40;
+  const number = (text, value, min) => { const i = el("input"); i.type = "number"; i.step = "0.01"; i.min = min; i.inputMode = "decimal"; i.required = true; return field(text, i, value); };
+  const target = number("Target (₹)", g.target, "1"), have = number("Saved so far (₹)", saved(id,g), "0");
+  const date = el("input"); date.type = "date"; date.required = true; field("Reach it by", date, g.date);
+  const cat = el("select"), names = catOptions("save"), now = g.cat || "Other";
+  if (!names.some(([v]) => v === now)) names.push([now,now]);
+  options(cat, names); field("Category", cat, now);
+  form.append(el("p","mut","Changing the saved amount here affects net worth only, not your bank or cash."), el("button",null,"Save changes"));
+  form.onsubmit = ev => {
+    ev.preventDefault(); if (!ready || !name.value.trim()) return;
+    // Deposits stay as recorded; the difference goes into the starting amount.
+    const start = r2(+have.value - (saved(id,g) - g.saved));
+    docs[id] = {...g, name:name.value.trim(), target:r2(+target.value), saved:start, date:date.value, cat:cat.value};
+    openGoal = ""; save(id); render();
+  };
+  return form;
+}
 // Removes a category, hiding it if it is one of the built-in ones.
 function dropCat(kind,name){
   for (const [id,c] of ofType("cat")) if (c.kind === kind && c.name === name) { delete docs[id]; save(id); }
@@ -559,7 +587,7 @@ function fuelSums(){
   fuelPreview();
 }
 function fuelPreview(){
-  const rows = fuelRows(), l = +$("fu-l").value, price = +$("fu-price").value, km = +$("fu-km").value, was = lastPrice();
+  const rows = fuelRows().filter(f => f.e.id !== fillEdit?.e.id), l = +$("fu-l").value, price = +$("fu-price").value, km = +$("fu-km").value, was = lastPrice();
   const before = rows.filter(f => f.km && f.e.date <= $("fu-date").value).at(-1), out = [];
   if (price && was) out.push(`Price vs last fill: ${change(price, was, rs)} (was ${rs(was)})`);
   if (km && before) {
@@ -627,9 +655,26 @@ function fuelView(){
     const r = el("div","row"), left = el("div");
     left.append(el("div",null,`${rs(f.e.amt)} · ${f.l ? f.l+" L"+(f.est ? " (est.)" : "") : "litres not noted"}`),
       el("div","mut",[nice(f.e.date), f.price && rs(f.price)+"/L", f.km ? f.km+" km" : "no reading"].filter(Boolean).join(" · ")));
-    r.append(left, delButton("Delete", () => { const id = "m-"+f.e.date.slice(0,7); delete docs[id].items[f.e.id]; save(id); })); list.append(r);
+    const edit = el("button","ghost","Edit"); edit.type = "button"; edit.onclick = () => editFill(f);
+    const acts = el("div"); acts.style.cssText = "display:flex;gap:6px";
+    acts.append(edit, delButton("Delete", () => { const id = "m-"+f.e.date.slice(0,7); delete docs[id].items[f.e.id]; if (fillEdit?.e.id === f.e.id) resetFill(); save(id); }));
+    r.append(left, acts); list.append(r);
   }
 }
+let fillEdit = null;
+const fillTitle = () => document.querySelector("#v-fuel h2");
+function resetFill(){
+  fillEdit = null; $("f-fuel").reset(); $("fu-date").value = ymd(new Date());
+  for (const id of ["fu-amt","fu-price","fu-l"]) $(id).dataset.auto = "";
+  $("fu-preview").textContent = ""; $("fu-cancel").hidden = true; fillTitle().textContent = "Log a fill-up";
+}
+function editFill(f){
+  resetFill(); fillEdit = f;
+  $("fu-amt").value = f.e.amt; $("fu-l").value = f.l || ""; $("fu-l").dataset.auto = f.est ? "1" : "";
+  auto("fu-price", f.price); $("fu-km").value = f.km || ""; $("fu-acct").value = f.e.acct || "bank"; $("fu-date").value = f.e.date;
+  $("fu-cancel").hidden = false; fillTitle().textContent = "Edit fill-up"; scrollTo(0,0);
+}
+$("fu-cancel").onclick = () => { resetFill(); fuelView(); };
 $("fu-quick").oninput = () => {
   const r = readFuel($("fu-quick").value);
   for (const [id,v] of [["fu-amt",r.amt],["fu-price",r.price],["fu-l",r.l],["fu-km",r.km]]) { $(id).value = v || ""; $(id).dataset.auto = ""; }
@@ -642,12 +687,52 @@ $("f-fuel").onsubmit = ev => {
   ev.preventDefault(); if (!ready) return;
   const amt = r2(+$("fu-amt").value), l = r2(+$("fu-l").value), km = +$("fu-km").value, date = $("fu-date").value;
   if (!(amt > 0)) { $("fu-preview").textContent = "Enter the amount paid, or the litres and price."; return; }
-  const est = !!$("fu-l").dataset.auto;
-  addEntry({id:uid(), kind:"out", amt, ...fuelCategory(), acct:$("fu-acct").value, date,
-    note:[l && !est && l+" L", km && "at "+km+" km"].filter(Boolean).join(" "), fuel:{l, km, ...(est && {est})}});
-  $("f-fuel").reset(); $("fu-date").value = ymd(new Date());
-  for (const id of ["fu-amt","fu-price","fu-l"]) $(id).dataset.auto = "";
+  const est = !!$("fu-l").dataset.auto, was = fillEdit;
+  const read = [l && !est && l+" L", km && "at "+km+" km"].filter(Boolean).join(" ");
+  // An edit keeps the category, and keeps the note unless the litres or reading changed.
+  const note = was && was.l === l && was.km === km ? was.e.note : read;
+  const entry = {...(was ? was.e : {id:uid(), kind:"out", ...fuelCategory()}), amt, acct:$("fu-acct").value, date, note, fuel:{l, km, ...(est && {est})}};
+  if (was && was.e.date.slice(0,7) !== date.slice(0,7)) { const old = "m-"+was.e.date.slice(0,7); delete docs[old].items[was.e.id]; save(old); }
+  addEntry(entry);
+  resetFill();
   $("fu-preview").textContent = "Saved."; fuelView();
+};
+
+// Estimated fuel and range, worked out from fill-ups and the meter reading typed in.
+function carStatus(){
+  const rows = fuelRows(), car = docs.car || {}, avg = fuelAverage(rows);
+  const since = mark => mark ? rows.filter(f => !mark.seen.includes(f.e.id) && f.e.date >= mark.date) : [];
+  const read = rows.filter(f => f.km).at(-1), newer = since(car.now).filter(f => f.km).at(-1);
+  const km = newer ? newer.km : car.now ? car.now.km : read?.km || 0;
+  // The last fill-up that has a reading marks where the current trip began.
+  const trip = read && km >= read.km ? r2(km - read.km) : null;
+  let left = null;
+  if (car.level && avg && km >= car.level.km) left = Math.max(0, car.level.l + since(car.level).reduce((t,f) => t+f.l,0) - (km-car.level.km)/avg);
+  return {rows, avg, km, trip, left};
+}
+function carCard(){
+  const c = carStatus(); if (!c.rows.length) return null;
+  const card = el("div","card"), grid = el("div"); card.append(el("h2",null,"My car"), grid);
+  grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px";
+  for (const [icon_,label,value] of [["⛽","Fuel remaining", c.left === null ? "–" : c.left.toFixed(1)+" L"],["🛣️","Range", c.left === null ? "–" : Math.round(c.left*c.avg)+" km"],
+      ["⏱️","Average", c.avg ? c.avg.toFixed(1)+" km/l" : "–"],["🗺️","Since last fill", c.trip === null ? "–" : Math.round(c.trip)+" km"]]) {
+    const tile = el("div"); tile.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0";
+    const big = el("div","num",value); big.style.cssText = "font-size:1.35rem;font-weight:700;text-align:left";
+    tile.append(el("div",null,icon_), el("div","mut",label), big); grid.append(tile);
+  }
+  card.append(el("p","mut",c.left === null ? "Add your meter reading and fuel in the tank to see range." : "Estimates, not read from the car."));
+  const b = el("button","ghost","Update reading"); b.type = "button"; b.onclick = () => go("fuel","#car-update"); card.append(b);
+  return card;
+}
+$("f-car").onsubmit = ev => {
+  ev.preventDefault(); if (!ready) return;
+  const km = +$("car-km").value, l = $("car-l").value, date = ymd(new Date());
+  const seen = fuelRows().map(f => f.e.id), car = {...docs.car, type:"car", now:{km, date, seen}};
+  if (l !== "") car.level = {l:+l, km, date, seen};
+  // A lower reading means the meter was reset, so the old starting point no longer applies.
+  else if (car.level && km < car.level.km) delete car.level;
+  docs.car = car; save("car"); ev.target.reset();
+  $("car-msg").textContent = car.level ? "Updated. See Home for your range." : "Reading saved. Add the litres in the tank to see range.";
 };
 
 const LOOK = {look:"reaper", accent:"#d9392f", back:"#0a0808"};
@@ -737,6 +822,7 @@ function tap(node, label, action){
 }
 const toReport = span => () => { $("r-span").value = span; offset = 0; go("report"); };
 function makeTappable(key, card){
+  if (key === "My car") { tap(card, "Open Fuel", () => go("fuel")); return; }
   if (key === "Balance") {
     for (const row of card.querySelectorAll(".row")) {
       const name = row.firstChild.textContent;
@@ -812,7 +898,7 @@ function arrange(extra){
   const layout = {order:[], hidden:[], added:[], notes:[], ...docs.layout};
   const cards = new Map([top, ...extra.children].map(c => [c.querySelector("h2")?.textContent || "Left this month", c]));
   for (const key of layout.added) { const c = widget(key, layout); if (c) cards.set(key, c); }
-  const usual = ["Left this month","Balance","Savings goals","Where it went","Last 6 months","Recent entries"];
+  const usual = ["Left this month","My car","Balance","Savings goals","Where it went","Last 6 months","Recent entries"];
   const order = [...new Set([...layout.order, ...usual, ...cards.keys()])];
   const shown = order.filter(k => cards.has(k));
   const store = (next, hidden) => { docs.layout = {...layout, type:"layout", order:next, hidden}; save("layout"); };
@@ -925,6 +1011,7 @@ function render(){
     if (inGoals) rows.push(["In savings goals",inGoals],["Net worth",r2(t.total+inGoals)]);
     for (const [k,v] of rows) card.append(line(k,rs(v)));
     extra.append(card);
+    const car = carCard(); if (car) extra.append(car);
     arrange(extra);
   }
   if (view === "report") report();
@@ -973,7 +1060,11 @@ function render(){
     out.type = "button"; out.onclick = () => move(-1); two.append(add, out);
     form.append(input, acct, two, msg);
     form.onsubmit = ev => { ev.preventDefault(); move(1); };
-    box.append(form, delButton("Delete goal", () => { for (const [rid,r] of ofType("rec")) if (r.entry.goal === id) { delete docs[rid]; save(rid); } delete docs[id]; save(id); }));
+    const edit = el("button","ghost",openGoal === id ? "Close" : "Edit goal"); edit.type = "button";
+    edit.onclick = () => { openGoal = openGoal === id ? "" : id; render(); };
+    box.append(form, edit);
+    if (openGoal === id) box.append(goalEditor(id,g));
+    box.append(delButton("Delete goal", () => { for (const [rid,r] of ofType("rec")) if (r.entry.goal === id) { delete docs[rid]; save(rid); } delete docs[id]; save(id); }));
     gs.append(box);
   }
   const cs = $("cats"); cs.replaceChildren();
@@ -1124,7 +1215,7 @@ $("bk-load").onclick = () => {
   let data;
   try {
     data = Object.entries(JSON.parse($("bk-text").value));
-    if (!data.length || !data.every(([,d]) => ["month","budget","goal","rec","cat","layout","opening","style"].includes(d?.type))) throw 0;
+    if (!data.length || !data.every(([,d]) => ["month","budget","goal","rec","cat","layout","opening","style","car"].includes(d?.type))) throw 0;
   } catch { $("bk-msg").textContent = "That isn't a complete backup. Copy it again and paste all of it."; return; }
   for (const [id,d] of data) {
     docs[id] = d.type === "month" ? {type:"month", items:{...docs[id]?.items, ...d.items}} : d;
